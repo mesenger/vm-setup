@@ -8,7 +8,7 @@
 #
 # From a checkout this does everything. Piped (no checkout, so no package
 # lists) it can only apply dotfiles, e.g. on a box where you have no root:
-#   curl -fsSL <raw url>/bootstrap.sh | DOTFILES_REPO=<user>/dotfiles sh -s -- --skip-packages
+#   curl -fsSL <raw url>/bootstrap.sh | DOTFILES_REPO=mesenger/vm-setup sh -s -- --skip-packages
 #
 # Environment:
 #   DOTFILES_REPO     "<github-user>/<repo>" to clone when not run from a checkout
@@ -158,7 +158,7 @@ if [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/.chezmoiroot" ]; then
     run "$CHEZMOI" init --apply --source "$SCRIPT_DIR"
 else
     [ -n "${DOTFILES_REPO:-}" ] ||
-        die "not in a checkout: set DOTFILES_REPO=<github-user>/dotfiles"
+        die "not in a checkout: set DOTFILES_REPO=mesenger/vm-setup"
     log "dotfiles: applying from github.com/$DOTFILES_REPO"
     run "$CHEZMOI" init --apply "$DOTFILES_REPO"
 fi

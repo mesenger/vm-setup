@@ -1,4 +1,4 @@
-# dotfiles
+# vm-setup
 
 Personal dotfiles, managed with [chezmoi](https://www.chezmoi.io/), plus a
 bootstrap script that takes a fresh machine to a working setup and can be run
@@ -9,7 +9,7 @@ repeatedly without changing anything the second time.
 Needs `git` and `curl` (on a bare VM: `sudo apt-get install -y git curl`).
 
 ```sh
-git clone https://github.com/<github-user>/dotfiles ~/dotfiles
+git clone https://github.com/mesenger/vm-setup ~/dotfiles
 ~/dotfiles/bootstrap.sh
 ```
 
@@ -92,11 +92,16 @@ implemented but not yet covered by CI.
 
 This repo is public, so it contains no tokens, no private hostnames, and no real
 email. [gitleaks](https://github.com/gitleaks/gitleaks) runs as a pre-commit hook
-and over full history in CI:
+and over full history in CI. `pre-commit` itself comes from the package lists,
+so the bootstrap installs it; enable the hook once per clone:
 
 ```sh
-pipx install pre-commit && pre-commit install
+pre-commit install
 ```
+
+The first commit afterwards is slow while pre-commit builds the hook
+environments (it downloads a Go toolchain for gitleaks); later ones are fast.
+Run every hook on demand with `pre-commit run --all-files`.
 
 Your GPG **private key never goes in any repo.** The bootstrap installs `gpg`
 and `pass` and stops. Import is a deliberate manual step:

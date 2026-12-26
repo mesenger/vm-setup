@@ -4,3 +4,4 @@ fish
 gnupg
 pass
 pinentry-mac
+pre-commit
