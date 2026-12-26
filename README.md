@@ -33,6 +33,98 @@ What it deliberately **does not** do:
 - **Import GPG keys or initialise `pass`.** See [Secrets](#secrets).
 - **`chsh` to fish.** bash stays the login shell; see [Shell](#shell).
 
+## Making changes
+
+The repo, not `$HOME`, is the source of truth. Commands below that start with
+`git` or `pre-commit` are run from the checkout (`~/dotfiles`).
+
+### Once per machine you commit from
+
+Enable the hooks (`pre-commit` itself was installed by the bootstrap):
+
+```sh
+pre-commit install
+```
+
+The first commit afterwards is slow while pre-commit builds the hook
+environments; later ones are fast.
+
+Cloning needs no credentials, but pushing does. Use a separate SSH key per
+machine:
+
+```sh
+ssh-keygen -t ed25519
+cat ~/.ssh/id_ed25519.pub    # add under GitHub → Settings → SSH and GPG keys
+git remote set-url origin git@github.com:mesenger/vm-setup.git
+```
+
+Avoid letting `gh auth login` configure git: it writes to `~/.gitconfig`, which
+chezmoi manages.
+
+### Add a bash alias
+
+Aliases live in `home/dot_bash_aliases`, installed as `~/.bash_aliases`. The
+default Ubuntu and Debian `.bashrc` already loads that file (Fedora and macOS do
+not).
+
+```sh
+chezmoi edit --apply ~/.bash_aliases
+```
+
+Open a new bash shell, then [publish](#publish-then-update-other-machines).
+
+### Add a fish function
+
+One function per file. `funcsave` writes a function defined in your current
+shell to `~/.config/fish/functions/`:
+
+```sh
+funcsave mkcd
+chezmoi add ~/.config/fish/functions/mkcd.fish
+```
+
+Add your own functions one by one rather than the whole directory, which may
+also hold files installed by plugins.
+
+### Change a managed file
+
+| File | How to change it |
+|---|---|
+| `.bash_aliases`, fish functions | Edit the live file, then `chezmoi re-add` |
+| `config.fish`, `.gitconfig` (templates) | `chezmoi edit --apply <file>` |
+| `.bashrc` block | Edit `home/modify_dot_bashrc`, then `chezmoi apply` |
+
+- `re-add` skips templates, so live edits to `config.fish` or `.gitconfig` are
+  not copied into the repo.
+- **Never `chezmoi add ~/.bashrc`.** It replaces `modify_dot_bashrc` with a full
+  copy of one machine's `.bashrc`.
+- To stop managing a file but keep it on disk: `chezmoi forget <file>`. Copies
+  already on other machines stay there.
+
+### Add a package
+
+Add a line to `packages/apt.txt` (and `dnf.txt` / `brew.txt` if wanted), then run
+`./bootstrap.sh`.
+
+### Publish, then update other machines
+
+This repo is public: check for hostnames, IP addresses and tokens first.
+
+```sh
+git add home packages
+git commit -m "Describe the change"
+git push
+```
+
+On every other machine, to pull and apply:
+
+```sh
+chezmoi update
+```
+
+`chezmoi update` does not install packages. If the package lists changed, use
+`git pull && ./bootstrap.sh` instead.
+
 ## Layout
 
 ```
@@ -41,7 +133,8 @@ packages/{apt,dnf,brew}.txt
 home/                     chezmoi source root (set by .chezmoiroot)
   .chezmoi.toml.tmpl        points chezmoi at this checkout
   dot_gitconfig.tmpl        identity + defaults; osxkeychain helper on macOS
-  dot_config/fish/config.fish.tmpl
+  dot_bash_aliases          aliases, bash only
+  dot_config/fish/          config.fish.tmpl, and functions/ once you add some
   modify_dot_bashrc         owns one marked block in ~/.bashrc, nothing else
 tests/                    idempotency check (see below)
 .github/workflows/ci.yml  lint + gitleaks + idempotency on every push
@@ -54,8 +147,11 @@ never duplicated, on re-apply) that sets `GPG_TTY` and starts fish for
 interactive shells. Because bash remains the login shell, a broken fish cannot
 lock you out.
 
-- Skip the handoff for one session: `DOTFILES_NO_FISH=1 bash`
-- A `bash` started from inside fish is left alone.
+- Need bash? Type `bash` inside fish; a bash started from fish is left alone.
+- `~/.bash_aliases` applies to bash only. For fish, use a function, or add an
+  `abbr` to `config.fish`.
+- `DOTFILES_NO_FISH=1` in the environment skips the handoff. If a broken fish
+  closes every new terminal, start `bash --norc`.
 
 ## Idempotency
 
@@ -92,16 +188,9 @@ implemented but not yet covered by CI.
 
 This repo is public, so it contains no tokens, no private hostnames, and no real
 email. [gitleaks](https://github.com/gitleaks/gitleaks) runs as a pre-commit hook
-and over full history in CI. `pre-commit` itself comes from the package lists,
-so the bootstrap installs it; enable the hook once per clone:
-
-```sh
-pre-commit install
-```
-
-The first commit afterwards is slow while pre-commit builds the hook
-environments (it downloads a Go toolchain for gitleaks); later ones are fast.
-Run every hook on demand with `pre-commit run --all-files`.
+([enable it once per clone](#once-per-machine-you-commit-from)) and over full
+history in CI. It catches secrets, not hostnames or IP addresses. Run every hook
+on demand with `pre-commit run --all-files`.
 
 Your GPG **private key never goes in any repo.** The bootstrap installs `gpg`
 and `pass` and stops. Import is a deliberate manual step:
